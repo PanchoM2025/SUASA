@@ -29,7 +29,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // ── VERSION — cambiar este número antes de cada deploy ──────────────────────
-const VERSION = "20261119-003";
+const VERSION = "20261121-002";
 (function() {
   fetch(location.pathname + '?_nc=' + Date.now(), { cache: 'no-store' })
     .then(r => r.text())
@@ -1674,13 +1674,14 @@ function strokeBg(stk) {
   return ['#e8f5e9','#1a3a1a'];
 }
 
-function scoreColor(pts, isPickup, netOverPar) {
-  if (isPickup)        return ['#CC4400','#fff'];
-  if (pts >= 4)        return ['#1565C0','#fff'];
-  if (pts === 3)       return ['#5BC8F5','#1a3a1a'];
-  if (pts === 2)       return ['#4CAF50','#fff'];
-  if (pts === 1)       return ['#FFD700','#1a3a1a'];
-  if (netOverPar === 2) return ['#FFA040','#1a3a1a'];
+// Color de la casilla con score: resultado GROSS del hoyo (score − par, sin HCP).
+// Eagle o mejor azul, birdie celeste, par verde, bogey amarillo, doble naranja, triple o peor rojo.
+function scoreColor(grossOverPar) {
+  if (grossOverPar <= -2) return ['#1565C0','#fff'];
+  if (grossOverPar === -1) return ['#5BC8F5','#1a3a1a'];
+  if (grossOverPar === 0)  return ['#4CAF50','#fff'];
+  if (grossOverPar === 1)  return ['#FFD700','#1a3a1a'];
+  if (grossOverPar === 2)  return ['#FFA040','#1a3a1a'];
   return ['#CC4400','#fff'];
 }
 
@@ -1708,7 +1709,7 @@ function recalcAll() {
       } else {
         pts = puntos(g, par, p.hcp, hcpH);
         holeAAG = aag(g, par, p.hcp, hcpH);
-        const [bg,fg] = scoreColor(pts, false, g - par - stk);
+        const [bg,fg] = scoreColor(g - par);   // color por gross
         if (el) { el.style.background=bg; el.style.color=fg; }
         if (h<9) { f9g+=g; f9ok=true; } else { b9g+=g; b9ok=true; }
         totNet += g - stk;   // neto con HCP al 100%
@@ -1954,18 +1955,26 @@ function scAccFill(tr, label, cells) {
 }
 
 function scAccShow(last, lastIda, cellsFn) {
-  const h = last && last.h !== 8 ? last.h : null;
+  // Salida por el 10: el 18 ya está cargado y se está jugando la ida (falta el 9).
+  // La línea que baja sigue a la ida; el resultado de la vuelta queda fijo debajo del 18.
+  const por10 = !!(last && last.h === 17 && lastIda && lastIda.h < 8);
+  const cur = por10 ? lastIda : last;
+  const h = cur && cur.h !== 8 ? cur.h : null;
   for (let k = 0; k < 18; k++) {
     const tr = document.getElementById(`scacc_${k}`);
-    if (tr && k !== h) tr.style.display = 'none';
+    if (tr && k !== h && !(por10 && k === 17)) tr.style.display = 'none';
   }
   if (h !== null) {
     const tr = document.getElementById(`scacc_${h}`);
-    if (tr) scAccFill(tr, h < 9 ? 'Dif. Ida' : 'Dif. Vuelta', cellsFn(last.acc));
+    if (tr) scAccFill(tr, h < 9 ? 'Dif. Ida' : 'Dif. Vuelta', cellsFn(cur.acc));
+  }
+  if (por10) {
+    const tr = document.getElementById('scacc_17');
+    if (tr) scAccFill(tr, 'Dif. Vuelta', cellsFn(last.acc));
   }
   const trIda = document.getElementById('scacc_ida');
   if (trIda) {
-    if (last && last.h >= 8 && lastIda) scAccFill(trIda, 'Dif. Ida', cellsFn(lastIda.acc));
+    if (!por10 && last && last.h >= 8 && lastIda) scAccFill(trIda, 'Dif. Ida', cellsFn(lastIda.acc));
     else trIda.style.display = 'none';
   }
 }
